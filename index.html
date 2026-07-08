@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Storytelling with Copilot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            navy: '#17203d',
+                            cyan: '#0095a1',
+                            ice: '#cbeaea',
+                            silver: '#64748b',
+                            surface: '#f0f4f8'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        /* Flexible, Scrollable Layout for LMS iFrames */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; 
+            color: #17203d;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* --- Tabs --- */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out forwards;
+            padding-bottom: 3rem; /* Extra padding for scrolling */
+            padding-top: 1.5rem;
+        }
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Traditional Tabs --- */
+        .tab-nav-container {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 1.5rem;
+            border-bottom: 2px solid #cbeaea;
+        }
+        .tab-btn {
+            padding: 0.75rem 1.75rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #64748b;
+            background-color: #e2e8f0;
+            border: 2px solid transparent;
+            border-bottom: none;
+            border-radius: 0.5rem 0.5rem 0 0;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            position: relative;
+            top: 2px;
+        }
+        .tab-btn:hover {
+            color: #17203d;
+            background-color: #cbd5e1;
+        }
+        .tab-btn.active {
+            color: #17203d;
+            background-color: #f0f4f8;
+            border-color: #cbeaea;
+            border-top: 3px solid #0095a1;
+            border-bottom: 2px solid #f0f4f8; 
+        }
+
+        /* --- Dissolve Reveal CSS --- */
+        .dissolve-card {
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            background-color: #ffffff;
+            height: 180px;
+        }
+        .dissolve-front, .dissolve-back {
+            position: absolute;
+            inset: 0;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.4s ease;
+        }
+        .dissolve-back {
+            opacity: 0;
+            pointer-events: none;
+            background-color: #e6f4f4; 
+        }
+        .dissolve-card.revealed .dissolve-front {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .dissolve-card.revealed .dissolve-back {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* --- Hover Wipe Effects --- */
+        .wipe-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1rem;
+            border: 2px solid #cbd5e1;
+            background-color: #ffffff;
+            cursor: default;
+            height: 200px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            transition: border-color 0.3s;
+        }
+        .wipe-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0095a1;
+            color: #ffffff;
+            transform: translateY(100%);
+            transition: transform 0.4s ease-in-out;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        .wipe-card:hover .wipe-overlay {
+            transform: translateY(0);
+        }
+        .wipe-card:hover {
+            border-color: #0095a1;
+        }
+
+        /* --- Builder Reveal --- */
+        #builder-result-wrapper {
+            display: none;
+        }
+        #builder-result-wrapper.active {
+            display: block;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        #builder-result {
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform: scale(0.95);
+        }
+        #builder-result-wrapper.active #builder-result {
+            transform: scale(1);
+        }
+
+        /* --- Blueprint Modal CSS --- */
+        .blueprint-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        .blueprint-modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .blueprint-content {
+            background-color: #17203d;
+            background-image: 
+                linear-gradient(rgba(0, 149, 161, 0.2) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 149, 161, 0.2) 1px, transparent 1px);
+            background-size: 20px 20px;
+            border: 2px solid #0095a1;
+            border-radius: 0.75rem;
+            padding: 2.5rem;
+            width: 90%;
+            max-width: 850px;
+            transform: scale(0.95);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.5);
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .blueprint-modal.active .blueprint-content {
+            transform: scale(1);
+        }
+
+        ::selection {
+            background-color: #0095a1;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="flex-shrink-0 pt-6 md:pt-8 px-6 md:px-12 text-center bg-brand-surface">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-3xl font-bold mb-3 text-brand-navy tracking-tight">
+                Visual Creation with <span class="text-brand-cyan">Copilot</span>
+            </h1>
+            <p class="text-sm font-medium text-brand-navy/80 max-w-2xl mx-auto leading-relaxed">
+                Turn ideas into clear, engaging infographics using simple prompts. Describe your topic, audience, and refine until perfect.
+            </p>
+        </div>
+        
+        <nav class="tab-nav-container max-w-6xl mx-auto px-6">
+            <button onclick="switchTab('tab-tips', this)" class="tab-btn active">
+                <i data-lucide="layers" class="w-4 h-4"></i> Core Tips
+            </button>
+            <button onclick="switchTab('tab-refine', this)" class="tab-btn">
+                <i data-lucide="sliders" class="w-4 h-4"></i> Refinement
+            </button>
+            <button onclick="switchTab('tab-build', this)" class="tab-btn">
+                <i data-lucide="terminal-square" class="w-4 h-4"></i> Prompt Builder
+            </button>
+        </nav>
+    </header>
+
+    <main class="flex-1 p-4 md:p-6 bg-brand-surface">
+        <div class="max-w-6xl mx-auto">
+
+            <!-- TAB 1: CORE TIPS -->
+            <div id="tab-tips" class="tab-content active">
+                <div class="text-center mb-6 shrink-0">
+                    <h2 class="text-2xl font-bold text-brand-navy">Effective Practice Tips</h2>
+                    <p class="text-sm font-medium text-brand-silver mt-1">Click any card to dissolve and reveal the detailed strategy.</p>
+                </div>
+                
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 items-center">
+                    <div class="dissolve-card border-2 border-brand-ice rounded-xl shadow-md hover:border-brand-cyan hover:shadow-lg transition-all" onclick="toggleCard(this, 1)">
+                        <div class="dissolve-front text-center">
+                            <div class="w-14 h-14 bg-brand-surface border border-brand-ice text-brand-navy rounded-full flex items-center justify-center mb-3 mx-auto shadow-sm">
+                                <i data-lucide="target" class="w-7 h-7 text-brand-cyan"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-brand-navy mb-1">Be Specific</h3>
+                            <span class="text-brand-cyan text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center">Reveal <i data-lucide="eye" class="w-3 h-3"></i></span>
+                        </div>
+                        <div class="dissolve-back text-center">
+                            <p class="font-semibold text-sm leading-snug text-brand-navy">Include format (e.g. “step-by-step infographic”), audience, and style in your prompt.</p>
+                            <span class="text-brand-silver text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center"><i data-lucide="x" class="w-3 h-3"></i> Close</span>
+                        </div>
+                    </div>
+
+                    <div class="dissolve-card border-2 border-brand-ice rounded-xl shadow-md hover:border-brand-cyan hover:shadow-lg transition-all" onclick="toggleCard(this, 2)">
+                        <div class="dissolve-front text-center">
+                            <div class="w-14 h-14 bg-brand-surface border border-brand-ice text-brand-navy rounded-full flex items-center justify-center mb-3 mx-auto shadow-sm">
+                                <i data-lucide="layout-list" class="w-7 h-7 text-brand-cyan"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-brand-navy mb-1">Chunk Content</h3>
+                            <span class="text-brand-cyan text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center">Reveal <i data-lucide="eye" class="w-3 h-3"></i></span>
+                        </div>
+                        <div class="dissolve-back text-center">
+                            <p class="font-semibold text-sm leading-snug text-brand-navy">Break content into chunks. Use 3–5 key points to prevent overwhelming the viewer.</p>
+                            <span class="text-brand-silver text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center"><i data-lucide="x" class="w-3 h-3"></i> Close</span>
+                        </div>
+                    </div>
+
+                    <div class="dissolve-card border-2 border-brand-ice rounded-xl shadow-md hover:border-brand-cyan hover:shadow-lg transition-all" onclick="toggleCard(this, 3)">
+                        <div class="dissolve-front text-center">
+                            <div class="w-14 h-14 bg-brand-surface border border-brand-ice text-brand-navy rounded-full flex items-center justify-center mb-3 mx-auto shadow-sm">
+                                <i data-lucide="shapes" class="w-7 h-7 text-brand-cyan"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-brand-navy mb-1">Request Visuals</h3>
+                            <span class="text-brand-cyan text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center">Reveal <i data-lucide="eye" class="w-3 h-3"></i></span>
+                        </div>
+                        <div class="dissolve-back text-center">
+                            <p class="font-semibold text-sm leading-snug text-brand-navy">Explicitly ask for visual elements like icons, arrows, charts, or distinct sections.</p>
+                            <span class="text-brand-silver text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center"><i data-lucide="x" class="w-3 h-3"></i> Close</span>
+                        </div>
+                    </div>
+
+                    <div class="dissolve-card border-2 border-brand-ice rounded-xl shadow-md hover:border-brand-cyan hover:shadow-lg transition-all" onclick="toggleCard(this, 4)">
+                        <div class="dissolve-front text-center">
+                            <div class="w-14 h-14 bg-brand-surface border border-brand-ice text-brand-navy rounded-full flex items-center justify-center mb-3 mx-auto shadow-sm">
+                                <i data-lucide="type" class="w-7 h-7 text-brand-cyan"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-brand-navy mb-1">Minimal Text</h3>
+                            <span class="text-brand-cyan text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center">Reveal <i data-lucide="eye" class="w-3 h-3"></i></span>
+                        </div>
+                        <div class="dissolve-back text-center">
+                            <p class="font-semibold text-sm leading-snug text-brand-navy">Keep text minimal. Use short phrases or keywords—let the graphics communicate.</p>
+                            <span class="text-brand-silver text-[11px] font-bold mt-auto uppercase tracking-wider flex items-center gap-1 justify-center"><i data-lucide="x" class="w-3 h-3"></i> Close</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fixed Button Wrapper: Placed in the flow below the cards, not overlapping them -->
+                <div id="blueprint-btn-wrapper" class="mt-10 flex justify-center opacity-0 transition-opacity duration-700 pointer-events-none">
+                    <button onclick="openBlueprintModal()" class="pointer-events-auto bg-brand-navy border-2 border-brand-cyan text-brand-ice px-8 py-4 rounded-xl font-bold text-lg hover:bg-brand-cyan hover:text-white transition-all shadow-[0_10px_30px_rgba(0,149,161,0.3)] flex items-center gap-3 transform scale-95 hover:scale-100">
+                        <i data-lucide="layout-template" class="w-6 h-6"></i> Example Layout
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 2: REFINEMENT -->
+            <div id="tab-refine" class="tab-content">
+                <div class="text-center mb-6 shrink-0">
+                    <h2 class="text-2xl font-bold text-brand-navy">Refinement & Output</h2>
+                    <p class="text-sm font-medium text-brand-silver mt-1">Hover over any card to reveal advanced refinement tips.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-center max-w-5xl mx-auto">
+                    <div class="wipe-card p-6 flex flex-col items-center justify-center text-center">
+                        <i data-lucide="palette" class="w-12 h-12 text-brand-cyan mb-4"></i>
+                        <h3 class="text-lg font-bold text-brand-navy mb-2">Align with Branding</h3>
+                        <p class="text-sm font-medium text-brand-silver">Keep visual consistency.</p>
+                        <span class="absolute bottom-4 text-[10px] font-bold text-brand-silver uppercase tracking-widest animate-pulse">Hover to reveal</span>
+                        
+                        <div class="wipe-overlay">
+                            <i data-lucide="paintbrush" class="w-8 h-8 mb-3 opacity-90 mx-auto"></i>
+                            <p class="font-medium text-sm leading-relaxed text-white">Specify exact colours, fonts, or tone to match your organisation’s style and brand guidelines perfectly.</p>
+                        </div>
+                    </div>
+
+                    <div class="wipe-card p-6 flex flex-col items-center justify-center text-center">
+                        <i data-lucide="refresh-cw" class="w-12 h-12 text-brand-cyan mb-4"></i>
+                        <h3 class="text-lg font-bold text-brand-navy mb-2">Iterate & Refine</h3>
+                        <p class="text-sm font-medium text-brand-silver">The first result is a starting point.</p>
+                        <span class="absolute bottom-4 text-[10px] font-bold text-brand-silver uppercase tracking-widest animate-pulse">Hover to reveal</span>
+                        
+                        <div class="wipe-overlay">
+                            <i data-lucide="message-square-plus" class="w-8 h-8 mb-3 opacity-90 mx-auto"></i>
+                            <p class="font-medium text-sm leading-relaxed text-white">Use follow-up prompts to tweak the output. Try adding commands like "simplify layout" or "make it more professional."</p>
+                        </div>
+                    </div>
+
+                    <div class="wipe-card p-6 flex flex-col items-center justify-center text-center">
+                        <i data-lucide="eye" class="w-12 h-12 text-brand-cyan mb-4"></i>
+                        <h3 class="text-lg font-bold text-brand-navy mb-2">Check Accessibility</h3>
+                        <p class="text-sm font-medium text-brand-silver">Ensure everyone can learn.</p>
+                        <span class="absolute bottom-4 text-[10px] font-bold text-brand-silver uppercase tracking-widest animate-pulse">Hover to reveal</span>
+                        
+                        <div class="wipe-overlay">
+                            <i data-lucide="scan-line" class="w-8 h-8 mb-3 opacity-90 mx-auto"></i>
+                            <p class="font-medium text-sm leading-relaxed text-white">Review the output to ensure strong color contrast, readable font sizes, and a clear, logical visual structure.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: PROMPT BUILDER -->
+            <div id="tab-build" class="tab-content">
+                <div class="text-center mb-6 shrink-0">
+                    <h2 class="text-2xl font-bold text-brand-navy">Prompt Assembly Engine</h2>
+                    <p class="text-sm font-medium text-brand-silver mt-1">Select parameters to instantly assemble an effective example prompt.</p>
+                </div>
+
+                <div class="flex-1 flex flex-col min-h-0 bg-white border border-brand-ice shadow-sm rounded-2xl p-6 lg:p-8 max-w-4xl mx-auto">
+                    <div class="grid md:grid-cols-3 gap-5 shrink-0 mb-8">
+                        <div>
+                            <label class="block text-xs font-bold text-brand-navy uppercase tracking-wider mb-2">1. Topic / Action</label>
+                            <select id="sel-topic" onchange="resetBuilder()" class="w-full p-3 rounded-lg border-2 border-brand-ice bg-white text-brand-navy text-sm focus:border-brand-cyan focus:ring-0 focus:outline-none cursor-pointer font-semibold shadow-sm transition-colors">
+                                <option value="">Choose topic...</option>
+                                <option value="handle customer complaints">Handle customer complaints</option>
+                                <option value="onboard a new employee">Onboard a new employee</option>
+                                <option value="conduct a safety check">Conduct a safety check</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-brand-navy uppercase tracking-wider mb-2">2. Visual Elements</label>
+                            <select id="sel-elements" onchange="resetBuilder()" class="w-full p-3 rounded-lg border-2 border-brand-ice bg-white text-brand-navy text-sm focus:border-brand-cyan focus:ring-0 focus:outline-none cursor-pointer font-semibold shadow-sm transition-colors">
+                                <option value="">Choose elements...</option>
+                                <option value="icons">Icons</option>
+                                <option value="flowchart arrows">Flowchart arrows</option>
+                                <option value="3D illustrations">3D illustrations</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-brand-navy uppercase tracking-wider mb-2">3. Colour Palette</label>
+                            <select id="sel-palette" onchange="resetBuilder()" class="w-full p-3 rounded-lg border-2 border-brand-ice bg-white text-brand-navy text-sm focus:border-brand-cyan focus:ring-0 focus:outline-none cursor-pointer font-semibold shadow-sm transition-colors">
+                                <option value="">Choose colours...</option>
+                                <option value="blue and white">Blue and white</option>
+                                <option value="high-contrast vibrant">High-contrast vibrant</option>
+                                <option value="warm corporate">Warm corporate</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="text-center shrink-0 mb-8">
+                        <button onclick="revealPrompt()" class="bg-brand-navy text-white px-8 py-3 rounded-xl font-bold text-sm hover:bg-brand-cyan transition-all shadow-md flex items-center gap-2 mx-auto">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Prompt
+                        </button>
+                        <p id="builder-error" class="text-red-500 text-sm font-bold mt-3 hidden">Please select all three options.</p>
+                    </div>
+
+                    <div id="builder-result-wrapper">
+                        <div id="builder-result" class="bg-brand-surface border-2 border-brand-cyan/30 rounded-xl p-8 flex flex-col items-center justify-center relative overflow-hidden">
+                            <i data-lucide="terminal" class="absolute top-4 left-4 w-6 h-6 text-brand-cyan opacity-50"></i>
+                            <p id="final-prompt-text" class="text-lg md:text-xl font-mono text-brand-navy leading-relaxed text-center max-w-3xl"></p>
+                            
+                            <button id="copy-btn" onclick="copyToClipboard(this)" class="mt-8 bg-brand-cyan text-white font-bold py-2.5 px-6 rounded-lg hover:bg-[#00818c] transition-colors flex items-center gap-2 text-sm shadow-sm">
+                                <i data-lucide="copy" class="w-4 h-4"></i> Copy to Clipboard
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- BLUEPRINT MODAL -->
+    <div id="blueprint-modal" class="blueprint-modal" onclick="if(event.target === this) closeBlueprintModal()">
+        <div class="blueprint-content">
+            <button onclick="closeBlueprintModal()" class="absolute top-4 right-4 text-brand-cyan hover:text-white transition-colors bg-[#0b1226] p-2 rounded-full border border-brand-cyan/50">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            
+            <h3 class="text-xl md:text-2xl font-bold border-b-2 border-brand-cyan pb-3 mb-8 uppercase tracking-widest text-brand-cyan flex items-center gap-3">
+                <i data-lucide="map" class="w-7 h-7"></i> Blueprint: Customer Complaints
+            </h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div class="border border-brand-cyan bg-[#0f172a] p-5 relative shadow-lg">
+                    <div class="absolute -top-4 -left-4 w-8 h-8 bg-brand-cyan text-white flex items-center justify-center text-sm font-bold rounded-full shadow-md">01</div>
+                    <i data-lucide="message-square" class="w-8 h-8 text-brand-cyan mb-3"></i>
+                    <h4 class="text-white font-bold uppercase text-sm mb-2 tracking-wide">Listen</h4>
+                    <p class="text-xs text-brand-ice font-medium leading-relaxed">Acknowledge issue without interruption.</p>
+                </div>
+                
+                <div class="border border-brand-cyan bg-[#0f172a] p-5 relative shadow-lg md:mt-10">
+                    <div class="absolute -top-4 -left-4 w-8 h-8 bg-brand-cyan text-white flex items-center justify-center text-sm font-bold rounded-full shadow-md">02</div>
+                    <i data-lucide="heart" class="w-8 h-8 text-brand-cyan mb-3"></i>
+                    <h4 class="text-white font-bold uppercase text-sm mb-2 tracking-wide">Empathize</h4>
+                    <p class="text-xs text-brand-ice font-medium leading-relaxed">Validate their feelings sincerely.</p>
+                </div>
+                
+                <div class="border border-brand-cyan bg-[#0f172a] p-5 relative shadow-lg">
+                    <div class="absolute -top-4 -left-4 w-8 h-8 bg-brand-cyan text-white flex items-center justify-center text-sm font-bold rounded-full shadow-md">03</div>
+                    <i data-lucide="search" class="w-8 h-8 text-brand-cyan mb-3"></i>
+                    <h4 class="text-white font-bold uppercase text-sm mb-2 tracking-wide">Investigate</h4>
+                    <p class="text-xs text-brand-ice font-medium leading-relaxed">Ask clarifying questions.</p>
+                </div>
+                
+                <div class="border border-brand-cyan bg-[#0f172a] p-5 relative shadow-lg md:mt-10">
+                    <div class="absolute -top-4 -left-4 w-8 h-8 bg-brand-cyan text-white flex items-center justify-center text-sm font-bold rounded-full shadow-md">04</div>
+                    <i data-lucide="wrench" class="w-8 h-8 text-brand-cyan mb-3"></i>
+                    <h4 class="text-white font-bold uppercase text-sm mb-2 tracking-wide">Resolve</h4>
+                    <p class="text-xs text-brand-ice font-medium leading-relaxed">Offer clear, actionable solutions.</p>
+                </div>
+            </div>
+            
+            <div class="mt-12 text-center text-brand-ice text-xs md:text-sm border-t border-brand-cyan/40 pt-5 tracking-wide font-semibold">
+                PRO TIP: "The best infographics don't just decorate information; they reveal it."
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Reveal Tracker Logic for Core Tips
+        const viewedCards = new Set();
+        
+        function toggleCard(cardElement, cardId) {
+            cardElement.classList.toggle('revealed');
+            viewedCards.add(cardId);
+            
+            // If all 4 cards have been viewed, show the blueprint button below
+            if (viewedCards.size === 4) {
+                const btnWrapper = document.getElementById('blueprint-btn-wrapper');
+                btnWrapper.classList.remove('opacity-0');
+                btnWrapper.classList.remove('pointer-events-none');
+            }
+        }
+
+        // Blueprint Modal Logic
+        function openBlueprintModal() {
+            document.getElementById('blueprint-modal').classList.add('active');
+        }
+
+        function closeBlueprintModal() {
+            document.getElementById('blueprint-modal').classList.remove('active');
+        }
+
+        // Tab Switching Logic
+        function switchTab(tabId, btnElement) {
+            const tabs = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => tab.classList.remove('active'));
+
+            const btns = document.querySelectorAll('.tab-btn');
+            btns.forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(tabId).classList.add('active');
+            btnElement.classList.add('active');
+        }
+
+        // Prompt Builder Logic
+        const resultWrapper = document.getElementById('builder-result-wrapper');
+        const finalPromptText = document.getElementById('final-prompt-text');
+        const errorMsg = document.getElementById('builder-error');
+
+        function revealPrompt() {
+            const topic = document.getElementById('sel-topic').value;
+            const elements = document.getElementById('sel-elements').value;
+            const palette = document.getElementById('sel-palette').value;
+
+            if (!topic || !elements || !palette) {
+                errorMsg.classList.remove('hidden');
+                resultWrapper.classList.remove('active');
+                return;
+            }
+
+            errorMsg.classList.add('hidden');
+            
+            // Format HTML version for display
+            finalPromptText.innerHTML = `<span class="text-brand-cyan font-bold">"</span>Create a clean, professional infographic showing 4 steps to <span class="font-bold border-b-2 border-brand-cyan">${topic}</span>, using <span class="font-bold border-b-2 border-brand-cyan">${elements}</span>, a <span class="font-bold border-b-2 border-brand-cyan">${palette}</span> colour palette, and minimal text.<span class="text-brand-cyan font-bold">"</span>`;
+            
+            // Store raw text for copying
+            finalPromptText.dataset.raw = `"Create a clean, professional infographic showing 4 steps to ${topic}, using ${elements}, a ${palette} colour palette, and minimal text."`;
+
+            // Reveal Animation
+            resultWrapper.classList.add('active');
+            
+            // Reset copy button
+            const copyBtn = document.getElementById('copy-btn');
+            copyBtn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i> Copy to Clipboard';
+            copyBtn.className = "mt-8 bg-brand-cyan text-white font-bold py-2.5 px-6 rounded-lg hover:bg-[#00818c] transition-colors flex items-center gap-2 text-sm shadow-sm";
+            lucide.createIcons();
+        }
+
+        function resetBuilder() {
+            resultWrapper.classList.remove('active');
+            errorMsg.classList.add('hidden');
+        }
+
+        function copyToClipboard(btn) {
+            const rawText = finalPromptText.dataset.raw;
+            
+            const el = document.createElement('textarea');
+            el.value = rawText;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+
+            btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Copied!';
+            btn.classList.replace('bg-brand-cyan', 'bg-brand-navy');
+            btn.classList.replace('hover:bg-[#00818c]', 'hover:bg-brand-navy');
+            lucide.createIcons();
+
+            setTimeout(() => {
+                btn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i> Copy to Clipboard';
+                btn.classList.replace('bg-brand-navy', 'bg-brand-cyan');
+                btn.classList.replace('hover:bg-brand-navy', 'hover:bg-[#00818c]');
+                lucide.createIcons();
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
